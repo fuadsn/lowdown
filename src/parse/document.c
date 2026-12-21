@@ -2591,6 +2591,28 @@ parse_blockquote(struct lowdown_doc *doc, char *data, size_t size)
 }
 
 /*
+ * In CommonMark, strip up to the opening fence's indentation from
+ * each content line, retaining any additional indentation.
+ */
+static void
+unindent_fencedcode(struct lowdown_buf *text, size_t indent)
+{
+	size_t	 start, end, off, len = 0;
+
+	for (start = 0; start < text->size; start = end) {
+		for (end = start; end < text->size; end++)
+			if (text->data[end] == '\n') {
+				end++;
+				break;
+			}
+		off = countspaces(text->data, start, end, indent);
+		memmove(text->data + len, text->data + off, end - off);
+		len += end - off;
+	}
+	text->size = len;
+}
+
+/*
  * Handles parsing of a block-level code fragment.  If "create" is
  * non-zero, actually create the new nodes; otherwise, just parse them.
  * Return <0 on failure (memory), 0 if not a fragment OR fenced code
@@ -2649,6 +2671,8 @@ parse_fencedcode(struct lowdown_doc *doc, char *data, size_t size,
 		    !hbuf_createb(&n->rndr_blockcode.text, &text) ||
 		    !hbuf_createb(&n->rndr_blockcode.lang, &lang))
 			return -1;
+		if ((doc->ext_flags & LOWDOWN_COMMONMARK) && w > width)
+			unindent_fencedcode(&n->rndr_blockcode.text, w - width);
 		popnode(doc, n);
 	}
 	return i;

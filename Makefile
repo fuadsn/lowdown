@@ -617,6 +617,11 @@ regress:: bins
 			fi ; \
 		done ; \
 	done ; \
+	for f in regress/whitespace/*.md ; do \
+		echo "$$f" ; \
+		$(REGRESS_ENV) $(VALGRIND) ./lowdown -thtml "$$f" >$$tmp1 2>&1 ; \
+		diff -u "$${f%.md}.html" $$tmp1 || rc=$$((rc + 1)) ; \
+	done ; \
 	for f in regress/manpages/*.md ; do \
 		ff=regress/manpages/`basename $$f .md` ; \
 		echo "$$f" ; \
