@@ -613,7 +613,10 @@ regress:: bins
 		for type in html fodt latex ms man mdoc gemini term ; do \
 			if [ -f $$ff.$$type ]; then \
 				$(REGRESS_ENV) $(VALGRIND) ./lowdown -t$$type $$f >$$tmp1 2>&1 ; \
-				diff -uw $$ff.$$type $$tmp1 || rc=$$((rc + 1)) ; \
+				case "$$ff" in \
+				regress/fence-indentation) diff -u $$ff.$$type $$tmp1 || rc=$$((rc + 1)) ;; \
+				*) diff -uw $$ff.$$type $$tmp1 || rc=$$((rc + 1)) ;; \
+				esac ; \
 			fi ; \
 		done ; \
 	done ; \

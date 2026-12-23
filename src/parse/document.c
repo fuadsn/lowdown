@@ -2600,9 +2600,10 @@ static ssize_t
 parse_fencedcode(struct lowdown_doc *doc, char *data, size_t size,
     int create)
 {
-	struct lowdown_buf	 text, lang;
+	struct lowdown_buf	 text, lang, *work = NULL;
 	size_t	 		 i = 0, text_start, line_start,
-				 w, w2, width, width2;
+				 w, w2, width, width2, indent,
+				 beg, end, pre;
 	char	 		 chr, chr2;
 	struct lowdown_node 	*n;
 
@@ -2645,10 +2646,36 @@ parse_fencedcode(struct lowdown_doc *doc, char *data, size_t size,
 		memset(&text, 0, sizeof(struct lowdown_buf));
 		text.data = data + text_start;
 		text.size = line_start - text_start;
+
+		/*
+		 * Remove up to the opening fence's indentation from
+		 * each content line, preserving any additional spaces.
+		 */
+
+		indent = w - width;
+		if (indent > 0) {
+			if ((work = hbuf_new(256)) == NULL)
+				return -1;
+			for (beg = text_start; beg < line_start; beg = end) {
+				for (end = beg + 1; end < line_start &&
+				     data[end - 1] != '\n'; end++)
+					continue;
+				pre = countspaces(data, beg, end, indent);
+				if (!hbuf_put(work, data + pre, end - pre)) {
+					hbuf_free(work);
+					return -1;
+				}
+			}
+			text = *work;
+		}
+
 		if ((n = pushnode(doc, LOWDOWN_BLOCKCODE)) == NULL ||
 		    !hbuf_createb(&n->rndr_blockcode.text, &text) ||
-		    !hbuf_createb(&n->rndr_blockcode.lang, &lang))
+		    !hbuf_createb(&n->rndr_blockcode.lang, &lang)) {
+			hbuf_free(work);
 			return -1;
+		}
+		hbuf_free(work);
 		popnode(doc, n);
 	}
 	return i;
